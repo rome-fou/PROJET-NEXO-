@@ -1,13 +1,11 @@
 
-"""
-NEXO - Moteur de score de risque V0.8
+"""Score indicatif : absence d'alerte != preuve de sécurité.
 
-Les scores sont fondés sur des règles heuristiques.
-Ils ne représentent pas une probabilité de phishing.
+Compatibilité des champs avec NEXO V0.8.
 """
 
 RISK_WEIGHTS = {
-    # Analyse des e-mails
+    # Analyse e-mail
     "urgence": 15,
     "menace": 20,
     "identifiants": 20,
@@ -15,7 +13,7 @@ RISK_WEIGHTS = {
     "invalid_domain": 20,
     "punycode_domain": 10,
 
-    # Analyse des URL
+    # Analyse URL
     "http": 15,
     "ip_address": 25,
     "punycode": 10,
@@ -24,12 +22,17 @@ RISK_WEIGHTS = {
     # Analyse HTML
     "link_destination_mismatch": 35,
 
-    # Règles V0.5 et V0.6
+    # Règles des versions précédentes
     "unusual_port": 15,
     "brand_impersonation": 40,
-
-    # Nouvelle règle V0.8
     "brand_lookalike": 35,
+
+    # Nouvelles règles V0.9
+    "brand_typo": 35,
+    "brand_homograph": 45,
+
+    # Indicateur contextuel : pas une preuve de fraude
+    "non_global_ip": 0,
 }
 
 INVALID_TYPES = {
@@ -43,11 +46,12 @@ def calculate_risk(
     indicators: list[dict],
     status: str = "analyzed"
 ) -> dict:
-    """Calcule une estimation de risque sur 100."""
+    """Calcule un score heuristique indicatif."""
 
     types = {
-        item["type"]
+        item.get("type")
         for item in indicators
+        if isinstance(item, dict)
     }
 
     if (
@@ -57,7 +61,10 @@ def calculate_risk(
         return {
             "risk_score": None,
             "risk_level": "indetermine",
-            "message": "Analyse impossible ou insuffisante."
+            "message": (
+                "Analyse impossible ou insuffisante."
+            ),
+            "assessment": "non_evaluable",
         }
 
     score = min(
@@ -79,8 +86,12 @@ def calculate_risk(
         "risk_score": score,
         "risk_level": level,
         "message": (
-            "Ce résultat est une estimation fondée "
-            "sur des règles limitées et non une "
-            "garantie de sécurité."
-        )
+            "Indice heuristique : aucun score ne "
+            "garantit qu'une URL soit sûre."
+        ),
+        "assessment": (
+            "indicateurs_detectes"
+            if types
+            else "aucun_indicateur_detecte"
+        ),
     }

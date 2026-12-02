@@ -26,7 +26,7 @@ def test_url_report():
 
     assert report["risk_score"] == 40
     assert report["risk_level"] == "modere"
-    assert report["indicator_count"] == 2
+    assert report["indicator_count"] == 3
 
 
 def test_normal_email_report():
