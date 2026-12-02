@@ -1,4 +1,56 @@
+# ==========================================
+# NEXO - Groupe 3 : Analyseur de phishing
+# ==========================================
+
+# Environnements virtuels Python
 .venv/
+venv/
+env/
+
+# Cache Python
 __pycache__/
+*.py[cod]
+*$py.class
+
+# Tests et couverture
 .pytest_cache/
-*.pyc
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# Outils de développement
+.mypy_cache/
+.ruff_cache/
+.tox/
+
+# Variables d'environnement et secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Fichiers temporaires
+*.tmp
+*.temp
+*.bak
+*.log
+
+# Windows
+Thumbs.db
+Desktop.ini
+
+# macOS
+.DS_Store
+
+# VS Code
+.vscode/
+
+# JetBrains / PyCharm
+.idea/
+
+# Fichiers de compilation
+build/
+dist/
+*.egg-info/
