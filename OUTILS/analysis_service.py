@@ -1,12 +1,14 @@
 
 """
-NEXO V1.1 - Service d'analyse centralisé.
+NEXO V1.2 - Service d'analyse centralisé.
 
-Point d'entrée :
-    analyze_content(analysis_type, data)
+Nouveautés :
+- Comparaison des domaines enregistrables
+- Réduction des faux positifs Reply-To
+- Prestataires externes configurables par le Backend
 
-Le Backend peut fournir des résultats SPF/DKIM/DMARC
-validés via le paramètre séparé trusted_authentication.
+Les configurations de confiance ne doivent jamais
+provenir directement d'un formulaire utilisateur.
 """
 
 from __future__ import annotations
@@ -14,6 +16,7 @@ from __future__ import annotations
 import json
 
 from analyzers.decision_engine import assess_report
+from analyzers.domain_context import refine_email_indicators
 from analyzers.email_intelligence import (
     analyze_email_intelligence,
 )
@@ -47,31 +50,20 @@ def analyze_content(
     data: dict,
     *,
     trusted_authentication=None,
+    approved_external_domains=None,
 ) -> dict:
     """
-    Analyse un e-mail ou une URL.
+    Analyse une URL ou un e-mail.
 
-    Exemple URL :
-        analyze_content(
-            "url",
-            {"url": "https://example.com"}
-        )
+    trusted_authentication :
+        Résultats SPF/DKIM/DMARC de source fiable.
 
-    Exemple e-mail :
-        analyze_content(
-            "email",
-            {
-                "sender": "contact@example.com",
-                "subject": "Message",
-                "body": "Contenu",
-                "reply_to": "contact@example.com",
-                "attachments": ["document.pdf"],
-            }
-        )
+    approved_external_domains :
+        Domaines de prestataires approuvés uniquement
+        par l'administration du Backend.
 
-    IMPORTANT :
-    trusted_authentication doit provenir exclusivement
-    du Backend de confiance, jamais d'un formulaire public.
+    Ces deux paramètres ne doivent pas être exposés
+    dans les champs d'une requête utilisateur.
     """
 
     if analysis_type not in ("email", "url"):
@@ -84,15 +76,14 @@ def analyze_content(
             "Les données doivent être un dictionnaire."
         )
 
-    if (
+    if analysis_type != "email" and (
         trusted_authentication is not None
-        and analysis_type != "email"
+        or approved_external_domains is not None
     ):
         raise ValueError(
-            "L'authentification concerne uniquement les e-mails."
+            "Ces paramètres sont réservés aux e-mails."
         )
 
-    # Rapport original (V0.9).
     report = build_report(
         analysis_type,
         data
@@ -101,7 +92,6 @@ def analyze_content(
     enhanced_report = dict(report)
 
     if analysis_type == "email":
-
         intelligence = analyze_email_intelligence(
             sender=data.get("sender", ""),
             subject=data.get("subject", ""),
@@ -111,31 +101,56 @@ def analyze_content(
             trusted_authentication=trusted_authentication,
         )
 
-        # Les nouveaux indices complètent les anciens.
-        enhanced_report["indicators"] = _merge_indicators(
+        merged = _merge_indicators(
             enhanced_report.get("indicators", []),
             intelligence["indicators"],
+        )
+
+        enhanced_report["indicators"] = merged
+
+        # Analyse contextuelle des domaines.
+        refined = refine_email_indicators(
+            enhanced_report,
+            sender=data.get("sender", ""),
+            reply_to=data.get("reply_to"),
+            approved_external_domains=approved_external_domains,
+        )
+
+        enhanced_report["indicators"] = (
+            refined["indicators"]
+        )
+
+        enhanced_report["domain_context"] = (
+            refined["context"]
         )
 
         enhanced_report["indicator_count"] = len(
             enhanced_report["indicators"]
         )
 
-        # Recalcul pour que le score reflète bien
-        # les nouveaux indices.
+        # Recalcul à partir des indices conservés.
         scoring = calculate_risk(
             enhanced_report["indicators"],
             enhanced_report.get("status", "analyzed"),
         )
 
-        enhanced_report["risk_score"] = scoring["risk_score"]
-        enhanced_report["risk_level"] = scoring["risk_level"]
-        enhanced_report["assessment"] = scoring["assessment"]
+        enhanced_report["risk_score"] = (
+            scoring["risk_score"]
+        )
 
-        # Métadonnées sans reproduction des pièces jointes.
+        enhanced_report["risk_level"] = (
+            scoring["risk_level"]
+        )
+
+        enhanced_report["assessment"] = (
+            scoring["assessment"]
+        )
+
         enhanced_report["email_intelligence"] = {
             "version": intelligence["version"],
-            "links_examined": intelligence["links_examined"],
+            "links_examined": (
+                intelligence["links_examined"]
+            ),
             "attachments_checked": (
                 intelligence["attachments_checked"]
             ),
@@ -148,13 +163,11 @@ def analyze_content(
             "limitations": intelligence["limitations"],
         }
 
-    # Interprétation finale.
     decision = assess_report(enhanced_report)
 
     enhanced_report["decision"] = decision
     enhanced_report["decision_engine_version"] = "1.1"
 
-    # Recommandations cohérentes avec la décision.
     enhanced_report["recommendations"] = (
         decision["recommendations"]
     )
@@ -163,49 +176,64 @@ def analyze_content(
 
 
 if __name__ == "__main__":
-
     examples = [
         {
-            "type": "email",
+            "name": "Sous-domaines de la même organisation",
             "data": {
-                "sender": "support@entreprise.example",
-                "reply_to": "contact@autre-domaine.example",
-                "subject": "Vérification de sécurité",
+                "sender": "support@alerts.entreprise.co.uk",
+                "reply_to": "help@entreprise.co.uk",
+                "subject": "Vérification",
                 "body": (
-                    "Veuillez confirmer votre mot de passe "
-                    "sur https://verification.example/login"
+                    "Confirmez votre mot de passe sur "
+                    "https://portail.entreprise.co.uk/login"
                 ),
-                "attachments": [],
             },
+            "approved": None,
         },
         {
-            "type": "email",
+            "name": "Prestataire externe non approuvé",
             "data": {
-                "sender": "documents@entreprise.example",
-                "subject": "Document à consulter",
-                "body": "Veuillez consulter le document joint.",
-                "attachments": ["facture.pdf.exe"],
+                "sender": "support@entreprise.co.uk",
+                "subject": "Vérification",
+                "body": (
+                    "Confirmez votre mot de passe sur "
+                    "https://login.prestataire.com/login"
+                ),
             },
+            "approved": None,
         },
         {
-            "type": "url",
+            "name": "Prestataire configuré par le Backend",
             "data": {
-                "url": "https://paypa1.example/login",
+                "sender": "support@entreprise.co.uk",
+                "subject": "Vérification",
+                "body": (
+                    "Confirmez votre mot de passe sur "
+                    "https://login.prestataire.com/login"
+                ),
             },
+            "approved": ["prestataire.com"],
         },
     ]
 
     for example in examples:
-
-        result = analyze_content(
-            example["type"],
+        report = analyze_content(
+            "email",
             example["data"],
+            approved_external_domains=example["approved"],
         )
 
         print("\n" + "=" * 50)
+        print(example["name"])
 
         print(json.dumps(
-            result,
+            {
+                "risk_score": report["risk_score"],
+                "risk_level": report["risk_level"],
+                "indicators": report["indicators"],
+                "domain_context": report["domain_context"],
+                "decision": report["decision"],
+            },
             indent=2,
             ensure_ascii=False,
         ))
