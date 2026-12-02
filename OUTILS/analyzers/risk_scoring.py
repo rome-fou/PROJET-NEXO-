@@ -1,20 +1,30 @@
 
-# Pondérations initiales, à ajuster après évaluation.
+# NEXO - Moteur de score de risque
+# Les pondérations sont provisoires.
+
 RISK_WEIGHTS = {
+    # Analyse des e-mails
     "urgence": 15,
     "menace": 20,
     "identifiants": 20,
     "invalid_sender": 25,
     "invalid_domain": 20,
     "punycode_domain": 10,
+
+    # Analyse des URL
     "http": 15,
     "ip_address": 25,
     "punycode": 10,
     "userinfo": 30,
+
+    # Analyse HTML
     "link_destination_mismatch": 35,
+
+    # Nouvelles règles V0.5
+    "unusual_port": 15,
+    "brand_impersonation": 40,
 }
 
-# Ces anomalies empêchent une conclusion de risque fiable.
 INVALID_TYPES = {
     "invalid_scheme",
     "invalid_url",
@@ -26,14 +36,19 @@ def calculate_risk(
     indicators: list[dict],
     status: str = "analyzed"
 ) -> dict:
-    """Calcule un score indicatif à partir des anomalies."""
+    """Calcule une estimation de risque sur 100."""
 
     types = {
         item["type"]
         for item in indicators
     }
 
-    if status != "analyzed" or types.intersection(INVALID_TYPES):
+    # Ne pas calculer de score si l'analyse est invalide
+    # ou incomplète.
+    if (
+        status != "analyzed"
+        or types.intersection(INVALID_TYPES)
+    ):
         return {
             "risk_score": None,
             "risk_level": "indetermine",
@@ -59,7 +74,8 @@ def calculate_risk(
         "risk_score": score,
         "risk_level": level,
         "message": (
-            "Ce résultat est une estimation, "
-            "pas une garantie de sécurité."
+            "Ce résultat est une estimation fondée "
+            "sur des règles limitées et non une "
+            "garantie de sécurité."
         )
     }
