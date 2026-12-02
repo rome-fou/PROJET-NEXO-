@@ -1,0 +1,183 @@
+
+[
+  {
+    "id": "H-EMAIL-001",
+    "type": "email",
+    "label": "phishing",
+    "data": {
+      "sender": "alerte@verification.example",
+      "subject": "Votre compte est suspendu",
+      "body": "Votre compte est suspendu. Confirmez votre mot de passe immédiatement."
+    }
+  },
+  {
+    "id": "H-EMAIL-002",
+    "type": "email",
+    "label": "phishing",
+    "data": {
+      "sender": "assistance@support.example",
+      "subject": "Message important",
+      "body": "Consultez votre espace : <a href=\"https://login.google.com.security.example\">https://accounts.google.com</a>"
+    }
+  },
+  {
+    "id": "H-EMAIL-003",
+    "type": "email",
+    "label": "phishing",
+    "data": {
+      "sender": "rh@documents.example",
+      "subject": "Votre fiche de paie",
+      "body": "Un nouveau document personnel est disponible dans votre espace."
+    }
+  },
+  {
+    "id": "H-EMAIL-004",
+    "type": "email",
+    "label": "phishing",
+    "data": {
+      "sender": "contact@service.example",
+      "subject": "Nouveau message",
+      "body": "Consultez votre message sur https://paypal.com-security.example/login"
+    }
+  },
+  {
+    "id": "H-EMAIL-005",
+    "type": "email",
+    "label": "phishing",
+    "data": {
+      "sender": "support@connexion.example",
+      "subject": "Validation",
+      "body": "Confirmez votre accès ici : http://192.0.2.15/verification"
+    }
+  },
+  {
+    "id": "H-EMAIL-006",
+    "type": "email",
+    "label": "legitimate",
+    "data": {
+      "sender": "enseignant@example.com",
+      "subject": "Cours de demain",
+      "body": "Bonjour, le cours commencera à 9 heures."
+    }
+  },
+  {
+    "id": "H-EMAIL-007",
+    "type": "email",
+    "label": "legitimate",
+    "data": {
+      "sender": "administration@example.com",
+      "subject": "Urgent : modification du planning",
+      "body": "La salle du cours a été modifiée."
+    }
+  },
+  {
+    "id": "H-EMAIL-008",
+    "type": "email",
+    "label": "legitimate",
+    "data": {
+      "sender": "informatique@example.com",
+      "subject": "Information technique",
+      "body": "Vos identifiants de réunion seront transmis demain."
+    }
+  },
+  {
+    "id": "H-EMAIL-009",
+    "type": "email",
+    "label": "legitimate",
+    "data": {
+      "sender": "documentation@example.com",
+      "subject": "Documentation disponible",
+      "body": "La documentation est disponible sur https://example.com/docs"
+    }
+  },
+  {
+    "id": "H-EMAIL-010",
+    "type": "email",
+    "label": "legitimate",
+    "data": {
+      "sender": "service@example.com",
+      "subject": "Compte rendu",
+      "body": "Voici le compte rendu de notre dernière réunion."
+    }
+  },
+  {
+    "id": "H-URL-001",
+    "type": "url",
+    "label": "phishing",
+    "data": {
+      "url": "https://login.microsoft.com.security.example"
+    }
+  },
+  {
+    "id": "H-URL-002",
+    "type": "url",
+    "label": "phishing",
+    "data": {
+      "url": "https://paypal.com-support.example/login"
+    }
+  },
+  {
+    "id": "H-URL-003",
+    "type": "url",
+    "label": "phishing",
+    "data": {
+      "url": "https://paypa1.example/login"
+    }
+  },
+  {
+    "id": "H-URL-004",
+    "type": "url",
+    "label": "phishing",
+    "data": {
+      "url": "http://198.51.100.10/connexion"
+    }
+  },
+  {
+    "id": "H-URL-005",
+    "type": "url",
+    "label": "phishing",
+    "data": {
+      "url": "https://secure-account.example/verify"
+    }
+  },
+  {
+    "id": "H-URL-006",
+    "type": "url",
+    "label": "legitimate",
+    "data": {
+      "url": "https://accounts.google.com"
+    }
+  },
+  {
+    "id": "H-URL-007",
+    "type": "url",
+    "label": "legitimate",
+    "data": {
+      "url": "https://www.microsoft.com"
+    }
+  },
+  {
+    "id": "H-URL-008",
+    "type": "url",
+    "label": "legitimate",
+    "data": {
+      "url": "http://example.com/documentation"
+    }
+  },
+  {
+    "id": "H-URL-009",
+    "type": "url",
+    "label": "legitimate",
+    "data": {
+      "url": "https://example.com:8443/dashboard"
+    }
+  },
+  {
+    "id": "H-URL-010",
+    "type": "url",
+    "label": "legitimate",
+    "data": {
+      "url": "http://203.0.113.8/status"
+    }
+  }
+]
