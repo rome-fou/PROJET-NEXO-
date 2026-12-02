@@ -1,15 +1,9 @@
 
 """
-NEXO V1.0 - Moteur de décision explicable.
+NEXO V1.1 - Moteur de décision explicable.
 
-Objectifs :
-- Séparer le score heuristique de la conclusion.
-- Ne jamais garantir qu'un contenu est sécurisé.
-- Distinguer les indices forts des indices contextuels.
-- Fournir des recommandations compréhensibles.
-- Reconnaître correctement les types d'analyse NEXO.
-
-Aucun accès réseau.
+Le verdict ne constitue jamais une certification
+de sécurité ni une preuve définitive de fraude.
 """
 
 from __future__ import annotations
@@ -21,8 +15,9 @@ STRONG_INDICATORS = {
     "brand_typo",
     "brand_homograph",
     "link_destination_mismatch",
+    "dangerous_attachment",
+    "double_extension",
 }
-
 
 CONTEXTUAL_INDICATORS = {
     "http",
@@ -36,31 +31,39 @@ CONTEXTUAL_INDICATORS = {
     "urgence",
     "menace",
     "identifiants",
+    "credential_request",
+    "reply_to_mismatch",
+    "off_domain_credential_link",
+    "payment_redirection",
+    "macro_attachment",
+    "auth_spf_fail",
+    "auth_dkim_fail",
+    "auth_dmarc_fail",
 }
-
 
 SUSPICIOUS_EMAIL_COMBINATIONS = (
     {"urgence", "identifiants"},
     {"menace", "identifiants"},
+    {"credential_request", "reply_to_mismatch"},
+    {"credential_request", "auth_dmarc_fail"},
 )
 
 
 def _unique_types(indicators):
-    """Retourne les types d'indicateurs sans doublon."""
+    """Récupère les types d'indicateurs."""
 
-    result = set()
+    types = set()
 
     for item in indicators:
-
         if not isinstance(item, dict):
             continue
 
         kind = item.get("type")
 
         if isinstance(kind, str) and kind:
-            result.add(kind)
+            types.add(kind)
 
-    return result
+    return types
 
 
 def _result(
@@ -70,7 +73,7 @@ def _result(
     reasons,
     recommendations
 ):
-    """Construit une décision au format stable."""
+    """Génère le résultat d'une décision."""
 
     return {
         "verdict": verdict,
@@ -79,29 +82,18 @@ def _result(
         "reasons": sorted(reasons),
         "recommendations": recommendations,
         "verified_safe": False,
-        "decision_version": "1.0",
+        "decision_version": "1.1",
     }
 
 
 def assess_report(report: dict) -> dict:
-    """
-    Analyse un rapport NEXO existant.
-
-    Verdicts possibles :
-        suspect
-        a_verifier
-        aucun_indice
-        analyse_impossible
-
-    Aucun verdict ne certifie la sécurité du contenu.
-    """
+    """Interprète les indices présents dans un rapport NEXO."""
 
     if not isinstance(report, dict):
         raise TypeError(
             "Le rapport doit être un dictionnaire."
         )
 
-    status = report.get("status")
     indicators = report.get("indicators", [])
 
     if not isinstance(indicators, list):
@@ -109,118 +101,102 @@ def assess_report(report: dict) -> dict:
 
     types = _unique_types(indicators)
 
-    # Compatibilité avec la structure réelle des
-    # rapports générés par NEXO.
     analysis_type = report.get(
         "analysis_type",
         report.get("type")
     )
 
-    # Une analyse impossible ne doit jamais être
-    # interprétée comme un résultat négatif.
+    # Impossible de tirer une conclusion valide.
     if (
-        status != "analyzed"
+        report.get("status") != "analyzed"
         or report.get("risk_score") is None
         or report.get("risk_level") == "indetermine"
     ):
         return _result(
-            verdict="analyse_impossible",
-            severity="indetermine",
-            explanation=(
+            "analyse_impossible",
+            "indetermine",
+            (
                 "NEXO n'a pas pu analyser correctement "
-                "ce contenu. Sa sécurité ne peut pas "
-                "être évaluée."
+                "ce contenu. Sa sécurité n'est pas vérifiée."
             ),
-            reasons=types,
-            recommendations=[
-                "Vérifier la validité des données fournies.",
-                "Ne pas considérer ce résultat comme sûr.",
+            types,
+            [
+                "Contrôler les données fournies.",
+                "Ne pas considérer ce contenu comme sûr.",
                 "Effectuer une vérification complémentaire.",
-            ]
+            ],
         )
 
-    strong_matches = types & STRONG_INDICATORS
+    strong = types & STRONG_INDICATORS
 
-    # Imitation de marque, tromperie dans un lien HTML,
-    # ou autre indice fort.
-    if strong_matches:
+    if strong:
         return _result(
-            verdict="suspect",
-            severity="eleve",
-            explanation=(
-                "NEXO a identifié un indice de tromperie "
-                "important, notamment une imitation de "
-                "domaine ou un lien HTML trompeur."
+            "suspect",
+            "eleve",
+            (
+                "NEXO a trouvé un indice important : "
+                "imitation potentielle, lien trompeur "
+                "ou pièce jointe potentiellement dangereuse."
             ),
-            reasons=strong_matches,
-            recommendations=[
-                "Éviter de cliquer sur le lien concerné.",
-                "Ne pas transmettre d'identifiants.",
-                "Accéder au service depuis son adresse "
-                "officielle saisie indépendamment.",
+            strong,
+            [
+                "Éviter d'ouvrir le lien ou la pièce jointe.",
+                "Ne pas communiquer de données sensibles.",
+                "Vérifier l'origine par un canal indépendant.",
                 "Signaler le contenu si nécessaire.",
-            ]
+            ],
         )
 
-    # Combinaisons de signes suspects dans les e-mails.
-    # Correction : NEXO utilise 'analysis_type'.
     if analysis_type == "email":
-
         for combination in SUSPICIOUS_EMAIL_COMBINATIONS:
 
             if combination.issubset(types):
                 return _result(
-                    verdict="suspect",
-                    severity="modere",
-                    explanation=(
-                        "Le message combine une demande "
-                        "d'informations sensibles avec "
-                        "des éléments de pression."
+                    "suspect",
+                    "modere",
+                    (
+                        "Le message combine plusieurs "
+                        "éléments compatibles avec une "
+                        "tentative de phishing."
                     ),
-                    reasons=combination,
-                    recommendations=[
-                        "Ne pas transmettre de mot de passe "
-                        "ou de code de vérification.",
-                        "Contacter l'expéditeur par un "
-                        "canal indépendant.",
-                        "Vérifier l'origine du message.",
-                    ]
+                    combination,
+                    [
+                        "Ne pas transmettre d'identifiants.",
+                        "Vérifier l'expéditeur directement.",
+                        "Contacter le service concerné "
+                        "par un canal indépendant.",
+                    ],
                 )
 
-    # Des indices isolés ne suffisent pas à
-    # conclure à une tentative de phishing.
     if types:
         return _result(
-            verdict="a_verifier",
-            severity="contextuel",
-            explanation=(
-                "NEXO a détecté des éléments nécessitant "
-                "une vérification, mais ils ne suffisent "
-                "pas à conclure à une fraude."
+            "a_verifier",
+            "contextuel",
+            (
+                "Certains indices méritent une vérification, "
+                "mais ils ne suffisent pas à établir "
+                "une tentative de fraude."
             ),
-            reasons=types,
-            recommendations=[
-                "Vérifier le contexte du contenu.",
-                "Contrôler l'identité de l'expéditeur "
-                "ou du service concerné.",
-                "Éviter de fournir des informations "
-                "sensibles sans vérification.",
-            ]
+            types,
+            [
+                "Vérifier le contexte du message.",
+                "Contrôler l'identité de l'expéditeur.",
+                "Éviter les actions sensibles "
+                "avant vérification.",
+            ],
         )
 
-    # Zéro indicateur n'est pas une preuve de sécurité.
     return _result(
-        verdict="aucun_indice",
-        severity="non_verifie",
-        explanation=(
+        "aucun_indice",
+        "non_verifie",
+        (
             "Aucun indice suspect connu n'a été détecté. "
-            "Cela ne garantit pas que le contenu soit sûr : "
-            "certaines attaques échappent à ces règles."
+            "Cela ne garantit pas que le contenu soit sûr."
         ),
-        reasons=[],
-        recommendations=[
-            "Vérifier la destination avant toute action.",
+        [],
+        [
+            "Vérifier le contenu avant toute action.",
             "Ne pas interpréter ce résultat comme "
-            "une certification de sécurité.",
-        ]
+            "une garantie de sécurité.",
+        ],
     )
