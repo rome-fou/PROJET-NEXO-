@@ -5,16 +5,11 @@ from reports.report_generator import build_report
 
 
 def has_indicator(result, indicator_type):
-    """Vérifie la présence d'un indicateur."""
     return any(
         item["type"] == indicator_type
         for item in result["indicators"]
     )
 
-
-# ==========================================
-# TESTS EXISTANTS
-# ==========================================
 
 def test_normal_https_url():
     result = analyze_url("https://example.com")
@@ -55,10 +50,6 @@ def test_invalid_url():
 
     assert result["status"] == "unsupported"
 
-
-# ==========================================
-# NOUVEAUX TESTS V0.5
-# ==========================================
 
 def test_brand_impersonation():
     result = analyze_url(
@@ -138,8 +129,31 @@ def test_advanced_report():
         report,
         "brand_impersonation"
     )
-
     assert has_indicator(
         report,
         "unusual_port"
+    )
+
+
+# Nouveaux tests V0.6
+
+def test_brand_impersonation_with_hyphen():
+    result = analyze_url(
+        "https://paypal.com-security.example/login"
+    )
+
+    assert has_indicator(
+        result,
+        "brand_impersonation"
+    )
+
+
+def test_brand_legitimate_subdomain():
+    result = analyze_url(
+        "https://account.paypal.com"
+    )
+
+    assert not has_indicator(
+        result,
+        "brand_impersonation"
     )

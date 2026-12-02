@@ -1,0 +1,111 @@
+
+[
+  {
+    "id": "EMAIL-001",
+    "type": "email",
+    "label": "phishing",
+    "data": {
+      "sender": "securite@banque-verification.example",
+      "subject": "Urgent : compte suspendu",
+      "body": "Confirmez immédiatement votre mot de passe."
+    }
+  },
+  {
+    "id": "URL-001",
+    "type": "url",
+    "label": "phishing",
+    "data": {
+      "url": "https://login.microsoft.com.security-example.com"
+    }
+  },
+  {
+    "id": "EMAIL-002",
+    "type": "email",
+    "label": "phishing",
+    "data": {
+      "sender": "contact@notification.example",
+      "subject": "Vérification",
+      "body": "<a href=\"https://pirate.example/login\">https://www.microsoft.com</a>"
+    }
+  },
+  {
+    "id": "URL-002",
+    "type": "url",
+    "label": "phishing",
+    "data": {
+      "url": "http://192.0.2.1/login"
+    }
+  },
+  {
+    "id": "EMAIL-003",
+    "type": "email",
+    "label": "phishing",
+    "data": {
+      "sender": "service@documents.example",
+      "subject": "Nouveau document",
+      "body": "Veuillez consulter votre nouveau document de paie."
+    }
+  },
+  {
+    "id": "URL-003",
+    "type": "url",
+    "label": "phishing",
+    "data": {
+      "url": "https://paypal.com-security.example/login"
+    }
+  },
+  {
+    "id": "EMAIL-004",
+    "type": "email",
+    "label": "legitimate",
+    "data": {
+      "sender": "professeur@example.com",
+      "subject": "Réunion demain",
+      "body": "Bonjour, réunion prévue demain à 14 h."
+    }
+  },
+  {
+    "id": "URL-004",
+    "type": "url",
+    "label": "legitimate",
+    "data": {
+      "url": "https://example.com"
+    }
+  },
+  {
+    "id": "EMAIL-005",
+    "type": "email",
+    "label": "legitimate",
+    "data": {
+      "sender": "secretariat@example.com",
+      "subject": "Urgent : changement de salle",
+      "body": "Notre réunion est déplacée en salle B."
+    }
+  },
+  {
+    "id": "URL-005",
+    "type": "url",
+    "label": "legitimate",
+    "data": {
+      "url": "http://example.com"
+    }
+  },
+  {
+    "id": "EMAIL-006",
+    "type": "email",
+    "label": "legitimate",
+    "data": {
+      "sender": "equipe@example.com",
+      "subject": "Identifiants de réunion",
+      "body": "Voici les informations de connexion à la réunion."
+    }
+  },
+  {
+    "id": "URL-006",
+    "type": "url",
+    "label": "legitimate",
+    "data": {
+      "url": "https://example.com:8443"
+    }
+  }
+]

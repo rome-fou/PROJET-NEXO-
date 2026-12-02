@@ -4,19 +4,19 @@ import re
 from urllib.parse import urlsplit
 
 
-# Liste limitée de domaines utilisée pour détecter
-# certaines tentatives d'imitation.
 TRUSTED_DOMAINS = (
     "microsoft.com",
     "google.com",
     "paypal.com",
 )
 
-HOST_LABEL = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+HOST_LABEL = re.compile(
+    r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$"
+)
 
 
 def add_indicator(indicators, kind, description):
-    """Ajoute un indicateur au résultat."""
+    """Ajoute un indicateur."""
     indicators.append({
         "type": kind,
         "description": description
@@ -24,7 +24,7 @@ def add_indicator(indicators, kind, description):
 
 
 def invalid_result(url, kind, description, status="invalid"):
-    """Génère un résultat pour une URL invalide."""
+    """Génère un résultat d'analyse invalide."""
     return {
         "type": "url",
         "url": url,
@@ -42,7 +42,6 @@ def validate_hostname(hostname):
     """Vérifie la structure d'un nom d'hôte."""
 
     try:
-        # Accepte les adresses IPv4 et IPv6 valides.
         ipaddress.ip_address(hostname)
         return True
     except ValueError:
@@ -58,31 +57,40 @@ def validate_hostname(hostname):
 
     labels = ascii_host.rstrip(".").split(".")
 
-    # Pour le MVP, les domaines doivent contenir
-    # au moins deux parties.
     if len(labels) < 2:
         return False
 
-    return all(HOST_LABEL.fullmatch(label) for label in labels)
+    return all(
+        HOST_LABEL.fullmatch(label)
+        for label in labels
+    )
 
 
 def detect_brand_impersonation(domain):
-    """
-    Détecte certaines imitations de domaines connus.
+    """Détecte certaines imitations de domaines connus."""
 
-    Exemple :
-    login.microsoft.com.security-example.com
+    domain = domain.lower().rstrip(".")
 
-    Le domaine final n'est pas microsoft.com.
-    """
     for trusted in TRUSTED_DOMAINS:
 
+        # Domaine officiel et sous-domaines légitimes
         if domain == trusted or domain.endswith("." + trusted):
             continue
 
-        pattern = r"(^|\.)" + re.escape(trusted) + r"\."
+        # Exemple : login.microsoft.com.security.example
+        subdomain_pattern = (
+            r"(^|\.)" + re.escape(trusted) + r"\."
+        )
 
-        if re.search(pattern, domain):
+        # Exemple : paypal.com-security.example
+        prefix_pattern = (
+            r"(^|\.)" + re.escape(trusted) + r"[-_]"
+        )
+
+        if (
+            re.search(subdomain_pattern, domain)
+            or re.search(prefix_pattern, domain)
+        ):
             return trusted
 
     return None
@@ -108,8 +116,10 @@ def analyze_url(url: str) -> dict:
             "URL vide"
         )
 
-    # Refus des espaces et caractères de contrôle.
-    if any(char.isspace() or ord(char) < 32 for char in url):
+    if any(
+        char.isspace() or ord(char) < 32
+        for char in url
+    ):
         return invalid_result(
             original_url,
             "invalid_url",
@@ -143,14 +153,13 @@ def analyze_url(url: str) -> dict:
                 "Nom d'hôte invalide"
             )
 
-        # La lecture du port peut déclencher une ValueError.
         port = parsed.port
-
         domain = hostname.lower().rstrip(".")
 
-        # Normalisation des noms de domaines internationaux.
         try:
-            ascii_domain = domain.encode("idna").decode("ascii")
+            ascii_domain = (
+                domain.encode("idna").decode("ascii").lower()
+            )
         except UnicodeError:
             return invalid_result(
                 original_url,
@@ -158,11 +167,9 @@ def analyze_url(url: str) -> dict:
                 "Domaine impossible à convertir"
             )
 
-        ascii_domain = ascii_domain.lower()
-
         indicators = []
 
-        # Vérification du protocole
+        # Connexion HTTP
         if parsed.scheme.lower() == "http":
             add_indicator(
                 indicators,
@@ -170,7 +177,7 @@ def analyze_url(url: str) -> dict:
                 "Connexion HTTP non chiffrée"
             )
 
-        # Vérification des adresses IP
+        # Adresse IP dans l'URL
         try:
             ipaddress.ip_address(domain)
 
@@ -179,11 +186,10 @@ def analyze_url(url: str) -> dict:
                 "ip_address",
                 "URL utilisant directement une adresse IP"
             )
-
         except ValueError:
             pass
 
-        # Détection des domaines Punycode
+        # Domaine internationalisé
         if any(
             label.startswith("xn--")
             for label in ascii_domain.split(".")
@@ -194,7 +200,7 @@ def analyze_url(url: str) -> dict:
                 "Domaine internationalisé à examiner"
             )
 
-        # Détection du caractère @ dans les identifiants URL
+        # Présence de @
         if parsed.username is not None:
             add_indicator(
                 indicators,
@@ -202,7 +208,7 @@ def analyze_url(url: str) -> dict:
                 "Présence d'informations avant le caractère @"
             )
 
-        # Ports inhabituels
+        # Port non standard
         standard_ports = {
             "http": 80,
             "https": 443
@@ -218,7 +224,7 @@ def analyze_url(url: str) -> dict:
                 f"Port non standard détecté : {port}"
             )
 
-        # Domaines trompeurs
+        # Imitation de domaine connu
         impersonated_brand = detect_brand_impersonation(
             ascii_domain
         )
