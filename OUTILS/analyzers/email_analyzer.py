@@ -1,7 +1,8 @@
 
 import re
 from email.utils import parseaddr
-from urllib.parse import urlsplit
+
+from analyzers.html_analyzer import analyze_html
 
 
 SUSPICIOUS_PATTERNS = {
@@ -10,13 +11,20 @@ SUSPICIOUS_PATTERNS = {
     "identifiants": r"\b(mot de passe|identifiants|code de vérification)\b",
 }
 
-URL_PATTERN = re.compile(r"https?://[^\s<>\"']+", re.IGNORECASE)
+URL_PATTERN = re.compile(
+    r"https?://[^\s<>\"']+",
+    re.IGNORECASE
+)
 
 
 def extract_urls(text: str) -> list[str]:
     """Extrait les URL HTTP et HTTPS présentes dans un texte."""
     urls = URL_PATTERN.findall(text)
-    return [url.rstrip(".,;!?)") for url in urls]
+
+    return [
+        url.rstrip(".,;!?)")
+        for url in urls
+    ]
 
 
 def check_sender(sender: str) -> list[dict]:
@@ -25,8 +33,6 @@ def check_sender(sender: str) -> list[dict]:
 
     _, address = parseaddr(sender)
 
-    # La présence d'un @ ne suffit pas à valider un e-mail,
-    # mais ce contrôle constitue une première vérification.
     if not address or address.count("@") != 1:
         indicators.append({
             "type": "invalid_sender",
@@ -52,11 +58,12 @@ def check_sender(sender: str) -> list[dict]:
 
 
 def analyze_email(sender: str, subject: str, body: str) -> dict:
-    """Analyse les formulations, l'expéditeur et les liens d'un e-mail."""
+    """Analyse l'expéditeur, le texte et les liens d'un e-mail."""
 
     text = f"{subject}\n{body}"
     indicators = []
 
+    # Détection des formulations suspectes
     for name, pattern in SUSPICIOUS_PATTERNS.items():
         if re.search(pattern, text, flags=re.IGNORECASE):
             indicators.append({
@@ -64,8 +71,23 @@ def analyze_email(sender: str, subject: str, body: str) -> dict:
                 "description": f"Indice détecté : {name}"
             })
 
+    # Vérification de l'expéditeur
     indicators.extend(check_sender(sender))
+
+    # Extraction des URL visibles
     urls = extract_urls(text)
+
+    # Analyse du contenu HTML
+    html_result = analyze_html(body)
+
+    # Ajout des URL contenues dans les liens HTML
+    urls.extend(html_result["urls"])
+
+    # Ajout des indices suspects détectés dans le HTML
+    indicators.extend(html_result["indicators"])
+
+    # Suppression des URL en doublon
+    urls = list(dict.fromkeys(urls))
 
     return {
         "type": "email",

@@ -11,6 +11,7 @@ RISK_WEIGHTS = {
     "ip_address": 25,
     "punycode": 10,
     "userinfo": 30,
+    "link_destination_mismatch": 35,
 }
 
 # Ces anomalies empêchent une conclusion de risque fiable.
@@ -21,10 +22,16 @@ INVALID_TYPES = {
 }
 
 
-def calculate_risk(indicators: list[dict], status="analyzed") -> dict:
+def calculate_risk(
+    indicators: list[dict],
+    status: str = "analyzed"
+) -> dict:
     """Calcule un score indicatif à partir des anomalies."""
 
-    types = {item["type"] for item in indicators}
+    types = {
+        item["type"]
+        for item in indicators
+    }
 
     if status != "analyzed" or types.intersection(INVALID_TYPES):
         return {
@@ -34,7 +41,10 @@ def calculate_risk(indicators: list[dict], status="analyzed") -> dict:
         }
 
     score = min(
-        sum(RISK_WEIGHTS.get(kind, 0) for kind in types),
+        sum(
+            RISK_WEIGHTS.get(kind, 0)
+            for kind in types
+        ),
         100
     )
 
