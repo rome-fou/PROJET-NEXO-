@@ -1,15 +1,23 @@
 
+"""
+NEXO - Tests du scanner d'URL V0.8
+"""
+
 from analyzers.url_analyzer import analyze_url
-from analyzers.risk_scoring import calculate_risk
 from reports.report_generator import build_report
 
 
 def has_indicator(result, indicator_type):
+    """Vérifie la présence d'un indicateur."""
     return any(
         item["type"] == indicator_type
         for item in result["indicators"]
     )
 
+
+# ==========================================
+# TESTS EXISTANTS
+# ==========================================
 
 def test_normal_https_url():
     result = analyze_url("https://example.com")
@@ -129,13 +137,12 @@ def test_advanced_report():
         report,
         "brand_impersonation"
     )
+
     assert has_indicator(
         report,
         "unusual_port"
     )
 
-
-# Nouveaux tests V0.6
 
 def test_brand_impersonation_with_hyphen():
     result = analyze_url(
@@ -156,4 +163,71 @@ def test_brand_legitimate_subdomain():
     assert not has_indicator(
         result,
         "brand_impersonation"
+    )
+
+
+# ==========================================
+# NOUVEAUX TESTS V0.8
+# ==========================================
+
+def test_brand_lookalike_paypal():
+    result = analyze_url(
+        "https://paypa1.example/login"
+    )
+
+    assert result["status"] == "analyzed"
+
+    assert has_indicator(
+        result,
+        "brand_lookalike"
+    )
+
+
+def test_brand_lookalike_subdomain():
+    result = analyze_url(
+        "https://login.paypa1.example"
+    )
+
+    assert has_indicator(
+        result,
+        "brand_lookalike"
+    )
+
+
+def test_brand_lookalike_google():
+    result = analyze_url(
+        "https://g00gle.example/login"
+    )
+
+    # Deux substitutions : non prises en charge en V0.8.
+    assert not has_indicator(
+        result,
+        "brand_lookalike"
+    )
+
+
+def test_brand_lookalike_non_visual_typo():
+    result = analyze_url(
+        "https://paypai.example/login"
+    )
+
+    # La substitution i/l n'est pas activée.
+    assert not has_indicator(
+        result,
+        "brand_lookalike"
+    )
+
+
+def test_brand_lookalike_in_final_report():
+    report = build_report("url", {
+        "url": "https://paypa1.example/login"
+    })
+
+    assert report["status"] == "analyzed"
+    assert report["risk_score"] == 35
+    assert report["risk_level"] == "modere"
+
+    assert has_indicator(
+        report,
+        "brand_lookalike"
     )

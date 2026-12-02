@@ -1,4 +1,18 @@
 
+"""
+NEXO - Analyseur d'URL V0.8
+
+Analyse statique des URL :
+- Validation des noms d'hotes
+- Detection HTTP et adresses IP
+- Detection Punycode et userinfo
+- Detection des ports inhabituels
+- Imitations de domaines connus
+- Certaines substitutions typographiques
+
+Aucune requete reseau n'est effectuee.
+"""
+
 import ipaddress
 import re
 from urllib.parse import urlsplit
@@ -13,6 +27,19 @@ TRUSTED_DOMAINS = (
 HOST_LABEL = re.compile(
     r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$"
 )
+
+# Substitutions visuelles prises en charge en V0.8.
+# Chaque paire contient une lettre et un chiffre.
+VISUAL_SUBSTITUTIONS = {
+    frozenset(("l", "1")),
+    frozenset(("o", "0")),
+    frozenset(("s", "5")),
+    frozenset(("e", "3")),
+    frozenset(("b", "8")),
+    frozenset(("a", "4")),
+    frozenset(("g", "9")),
+    frozenset(("t", "7")),
+}
 
 
 def add_indicator(indicators, kind, description):
@@ -48,7 +75,11 @@ def validate_hostname(hostname):
         pass
 
     try:
-        ascii_host = hostname.encode("idna").decode("ascii").lower()
+        ascii_host = (
+            hostname.encode("idna")
+            .decode("ascii")
+            .lower()
+        )
     except UnicodeError:
         return False
 
@@ -73,7 +104,6 @@ def detect_brand_impersonation(domain):
 
     for trusted in TRUSTED_DOMAINS:
 
-        # Domaine officiel et sous-domaines légitimes
         if domain == trusted or domain.endswith("." + trusted):
             continue
 
@@ -92,6 +122,69 @@ def detect_brand_impersonation(domain):
             or re.search(prefix_pattern, domain)
         ):
             return trusted
+
+    return None
+
+
+def is_visual_lookalike(candidate, brand):
+    """
+    Détecte une substitution visuelle unique.
+
+    Exemple :
+    paypa1 -> paypal
+
+    Les suppressions, ajouts et substitutions arbitraires
+    ne sont pas pris en charge.
+    """
+
+    if len(candidate) != len(brand):
+        return False
+
+    differences = [
+        (left, right)
+        for left, right in zip(candidate, brand)
+        if left != right
+    ]
+
+    if len(differences) != 1:
+        return False
+
+    return (
+        frozenset(differences[0])
+        in VISUAL_SUBSTITUTIONS
+    )
+
+
+def detect_brand_lookalike(domain):
+    """
+    Cherche des labels ressemblant à des marques connues.
+
+    Exemple :
+    paypa1.example
+    login.paypa1.example
+
+    La règle ne détermine pas le domaine enregistrable.
+    Elle constitue uniquement un indice heuristique.
+    """
+
+    domain = domain.lower().rstrip(".")
+
+    # Ne pas signaler les domaines officiels connus.
+    for trusted in TRUSTED_DOMAINS:
+        if domain == trusted or domain.endswith("." + trusted):
+            return None
+
+    labels = domain.split(".")
+
+    # Exclure la dernière partie (exemple : com, example).
+    candidates = labels[:-1]
+
+    for trusted in TRUSTED_DOMAINS:
+        brand = trusted.split(".")[0]
+
+        for candidate in candidates:
+            if is_visual_lookalike(candidate, brand):
+                return trusted
 
     return None
 
@@ -158,7 +251,9 @@ def analyze_url(url: str) -> dict:
 
         try:
             ascii_domain = (
-                domain.encode("idna").decode("ascii").lower()
+                domain.encode("idna")
+                .decode("ascii")
+                .lower()
             )
         except UnicodeError:
             return invalid_result(
@@ -169,7 +264,7 @@ def analyze_url(url: str) -> dict:
 
         indicators = []
 
-        # Connexion HTTP
+        # Connexion HTTP non chiffrée
         if parsed.scheme.lower() == "http":
             add_indicator(
                 indicators,
@@ -177,20 +272,24 @@ def analyze_url(url: str) -> dict:
                 "Connexion HTTP non chiffrée"
             )
 
-        # Adresse IP dans l'URL
+        # Adresse IP directement dans l'URL
+        is_ip_address = False
+
         try:
             ipaddress.ip_address(domain)
+            is_ip_address = True
 
             add_indicator(
                 indicators,
                 "ip_address",
                 "URL utilisant directement une adresse IP"
             )
+
         except ValueError:
             pass
 
         # Domaine internationalisé
-        if any(
+        if not is_ip_address and any(
             label.startswith("xn--")
             for label in ascii_domain.split(".")
         ):
@@ -200,7 +299,7 @@ def analyze_url(url: str) -> dict:
                 "Domaine internationalisé à examiner"
             )
 
-        # Présence de @
+        # Informations avant le caractère @
         if parsed.username is not None:
             add_indicator(
                 indicators,
@@ -224,20 +323,38 @@ def analyze_url(url: str) -> dict:
                 f"Port non standard détecté : {port}"
             )
 
-        # Imitation de domaine connu
-        impersonated_brand = detect_brand_impersonation(
-            ascii_domain
-        )
+        # Les règles de marque ne concernent pas les IP.
+        if not is_ip_address:
 
-        if impersonated_brand:
-            add_indicator(
-                indicators,
-                "brand_impersonation",
-                (
-                    "Le nom d'hôte contient un domaine connu "
-                    f"mais n'appartient pas à {impersonated_brand}"
-                )
+            impersonated_brand = detect_brand_impersonation(
+                ascii_domain
             )
+
+            if impersonated_brand:
+                add_indicator(
+                    indicators,
+                    "brand_impersonation",
+                    (
+                        "Le nom d'hôte contient un domaine connu "
+                        f"mais n'appartient pas à "
+                        f"{impersonated_brand}"
+                    )
+                )
+
+            lookalike_brand = detect_brand_lookalike(
+                ascii_domain
+            )
+
+            if lookalike_brand:
+                add_indicator(
+                    indicators,
+                    "brand_lookalike",
+                    (
+                        "Le nom d'hôte ressemble à "
+                        f"{lookalike_brand} par substitution "
+                        "d'un caractère"
+                    )
+                )
 
         return {
             "type": "url",

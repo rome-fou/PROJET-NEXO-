@@ -1,6 +1,10 @@
 
-# NEXO - Moteur de score de risque
-# Les pondérations sont provisoires.
+"""
+NEXO - Moteur de score de risque V0.8
+
+Les scores sont fondés sur des règles heuristiques.
+Ils ne représentent pas une probabilité de phishing.
+"""
 
 RISK_WEIGHTS = {
     # Analyse des e-mails
@@ -20,9 +24,12 @@ RISK_WEIGHTS = {
     # Analyse HTML
     "link_destination_mismatch": 35,
 
-    # Nouvelles règles V0.5
+    # Règles V0.5 et V0.6
     "unusual_port": 15,
     "brand_impersonation": 40,
+
+    # Nouvelle règle V0.8
+    "brand_lookalike": 35,
 }
 
 INVALID_TYPES = {
@@ -43,8 +50,6 @@ def calculate_risk(
         for item in indicators
     }
 
-    # Ne pas calculer de score si l'analyse est invalide
-    # ou incomplète.
     if (
         status != "analyzed"
         or types.intersection(INVALID_TYPES)
